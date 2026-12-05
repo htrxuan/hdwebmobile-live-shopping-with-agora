@@ -1,7 +1,7 @@
 === HDWebmobile Live Shopping with Agora ===
 Contributors: htrxuan
 Donate link: https://paypal.me/htrxuan/20
-Tags: live shopping, agora, livestream, commerce, woocommerce
+Tags: live shopping, agora, livestream, live video, live selling
 Requires at least: 5.8
 Tested up to: 7.2
 Stable tag: 1.0.5
@@ -9,7 +9,7 @@ Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Enable live shopping streams on your WordPress site using Agora.io.
+Host live shopping streams on your site with Agora video and chat, and let viewers add the featured products to their cart while they watch.
 
 == Description ==
 
@@ -54,6 +54,20 @@ This plugin is made by [HD Web Mobile](https://hdwebmobile.com/), a small WordPr
 2.  Activate the plugin through the 'Plugins' screen in WordPress.
 3.  Go to "Live Shopping" -> "Settings" to configure your Agora App ID and Certificate.
 4.  Create a new Livestream post and start selling!
+
+== Frequently Asked Questions ==
+
+= Does it work with High-Performance Order Storage (HPOS)? =
+Yes. It does not store any order data, so your order storage setting makes no difference.
+
+= Does it work with the block-based Cart and Checkout? =
+It does not change the Cart or Checkout, so it works with either. Products featured in a stream are added to the cart the normal WooCommerce way.
+
+= Will it work with my theme? =
+The stream is placed with a shortcode on any page, so it works with classic and block themes.
+
+= Does it send data to external services? =
+Yes. Live video and chat run on Agora, a third-party streaming service. See the External services section of this readme for what is sent and when.
 
 == How to Use ==
 
