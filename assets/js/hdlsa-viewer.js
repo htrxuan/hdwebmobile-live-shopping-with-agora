@@ -19,6 +19,7 @@ jQuery(document).ready(function ($) {
                 data: {
                     action: 'hdlsa_generate_agora_tokens',
                     channelName: channelName,
+                    post_id: hdlsa_params.post_id,
                     uid: uid || 0,
                     rtm_uid: rtmUid,
                     nonce: hdlsa_params.nonce
@@ -108,7 +109,7 @@ jQuery(document).ready(function ($) {
 
                 // Listen for Channel Messages
                 rtmChannel.on('ChannelMessage', function (message, memberId) {
-                    handleMessage(message);
+                    handleMessage(message, memberId);
                 });
 
                 // Load Chat History
@@ -146,11 +147,12 @@ jQuery(document).ready(function ($) {
         }
     };
 
-    const handleMessage = (message) => {
+    const handleMessage = (message, memberId) => {
         try {
             const data = JSON.parse(message.text);
 
-            if (data.type === 'feature_product') {
+            // Only the host may feature products (the server signs "host_" ids for the post author only).
+            if (data.type === 'feature_product' && String(memberId || '').indexOf('host_') === 0) {
                 showFeaturedProduct(data.product_id);
             } else if (data.type === 'chat') {
                 appendChatMessage(data.user, data.msg);
@@ -199,8 +201,12 @@ jQuery(document).ready(function ($) {
 
     // Chat Logic
     const appendChatMessage = (user, text) => {
+        // Chat arrives from other viewers over the real-time channel: always render it as
+        // text, never as HTML.
+        user = String(user == null ? '' : user).slice(0, 60);
+        text = String(text == null ? '' : text).slice(0, 500);
         const div = $("<div>").addClass("hdlsa-chat-msg");
-        div.html(`<span class="user">${user}:</span> ${text}`);
+        div.append($("<span>").addClass("user").text(user + ":"), document.createTextNode(" " + text));
         $("#hdlsa-chat-messages").append(div);
         // Scroll to bottom
         const container = document.getElementById("hdlsa-chat-messages");

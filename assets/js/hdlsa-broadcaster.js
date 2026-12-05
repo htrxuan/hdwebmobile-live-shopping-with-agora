@@ -18,6 +18,7 @@ jQuery(document).ready(function ($) {
                 data: {
                     action: 'hdlsa_generate_agora_tokens',
                     channelName: channelName,
+                    post_id: hdlsa_params.post_id,
                     uid: uid || 0,
                     rtm_uid: rtmUid,
                     nonce: hdlsa_params.nonce
@@ -281,16 +282,19 @@ jQuery(document).ready(function ($) {
     };
 
     const appendChatMessage = (user, text) => {
+        // Chat arrives from other viewers over the real-time channel: always render it as
+        // text, never as HTML.
+        user = String(user == null ? '' : user).slice(0, 60);
+        text = String(text == null ? '' : text).slice(0, 500);
         const div = $("<div>").addClass("hdlsa-chat-msg");
 
-        let content = `<span class="user">${user}:</span> ${text}`;
+        div.append($("<span>").addClass("user").text(user + ":"), document.createTextNode(" " + text));
 
         // Add reply button if it's not me
         if (user !== 'Me') {
-            content += ` <span class="hdlsa-chat-reply-btn" data-user="${user}" title="Reply to ${user}">↩</span>`;
+            div.append(document.createTextNode(" "), $("<span>").addClass("hdlsa-chat-reply-btn").attr({ "data-user": user, title: "Reply to " + user }).text("↩"));
         }
 
-        div.html(content);
         $("#hdlsa-chat-messages").append(div);
 
         const container = document.getElementById("hdlsa-chat-messages");

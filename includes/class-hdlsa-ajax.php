@@ -52,10 +52,10 @@ class HDLSA_Ajax
 
         $data = array(
             'id' => $product->get_id(),
-            'name' => $product->get_name(),
-            'price' => $product->get_price_html(),
-            'image' => $image_url,
-            'url' => $product->get_permalink(),
+            'name' => esc_html($product->get_name()),
+            'price' => wp_kses_post($product->get_price_html()),
+            'image' => esc_url($image_url),
+            'url' => esc_url($product->get_permalink()),
             'add_to_cart_url' => $this->get_clean_add_to_cart_url($product)
         );
 
@@ -71,6 +71,9 @@ class HDLSA_Ajax
         }
 
         $post_id = intval($_GET['post_id']);
+        if (!$this->stream_post($post_id)) {
+            wp_send_json_error(__('No products found', 'hdwebmobile-live-shopping-with-agora'));
+        }
         $selected_products = get_post_meta($post_id, '_hdlsa_selected_products', true);
 
         if (!$selected_products || !is_array($selected_products)) {
@@ -88,11 +91,11 @@ class HDLSA_Ajax
 
                 $products_data[] = array(
                     'id' => $product->get_id(),
-                    'name' => $product->get_name(),
-                    'price' => $product->get_price_html(),
-                    'image' => $image_url,
-                    'url' => $product->get_permalink(),
-                    'add_to_cart_url' => $this->get_clean_add_to_cart_url($product)
+                    'name' => esc_html($product->get_name()),
+                    'price' => wp_kses_post($product->get_price_html()),
+                    'image' => esc_url($image_url),
+                    'url' => esc_url($product->get_permalink()),
+                    'add_to_cart_url' => esc_url($this->get_clean_add_to_cart_url($product))
                 );
             }
         }
@@ -106,10 +109,21 @@ class HDLSA_Ajax
 
         $appID = get_option('hdlsa_agora_app_id');
         $appCertificate = get_option('hdlsa_agora_app_certificate');
-        $channelName = isset($_GET['channelName']) ? sanitize_text_field(wp_unslash($_GET['channelName'])) : '';
-        $uid = isset($_GET['uid']) ? sanitize_text_field(wp_unslash($_GET['uid'])) : 0;
+
+        // The channel is never taken from the request: it is derived from a real, published
+        // stream post, and only that post's author is signed as a publisher (host). Everyone
+        // else gets an audience-only token and a "viewer_" chat id.
+        $post_id = isset($_GET['post_id']) ? absint($_GET['post_id']) : 0;
+        $stream = $this->stream_post($post_id);
+        if (!$stream) {
+            wp_send_json_error('Invalid stream');
+        }
+        $is_host = $this->is_broadcaster($stream);
+        $channelName = 'channel_' . $stream->ID;
+        $uid = isset($_GET['uid']) ? absint($_GET['uid']) : 0;
         $rtm_uid = isset($_GET['rtm_uid']) ? sanitize_text_field(wp_unslash($_GET['rtm_uid'])) : '';
-        // UID for RTM
+        $rtm_suffix = preg_replace('/[^0-9]/', '', $rtm_uid);
+        $rtm_uid = ($is_host ? 'host_' : 'viewer_') . substr('' !== $rtm_suffix ? $rtm_suffix : (string) wp_rand(1000, 9999), 0, 12);
 
         if (!$appID) {
             wp_send_json_error('App ID not configured');
@@ -132,22 +146,18 @@ class HDLSA_Ajax
 
             // RTC Token
             if ($channelName) {
-                $role = HDLSA_RtcTokenBuilder::RolePublisher;
+                $role = $is_host ? HDLSA_RtcTokenBuilder::RolePublisher : HDLSA_RtcTokenBuilder::RoleSubscriber;
                 $results['rtcToken'] = HDLSA_RtcTokenBuilder::buildTokenWithUid($appID, $appCertificate, $channelName, $uid, $role, $privilegeExpiredTs);
             }
 
-            // RTM Token
-            // Use provided rtm_uid or fallback to current user id if missing
-            if (empty($rtm_uid)) {
-                $rtm_uid = (string) get_current_user_id();
-            }
-
+            // RTM Token (chat id prefixed by role above)
             $results['rtmToken'] = HDLSA_RtmTokenBuilder::buildToken($appID, $appCertificate, $rtm_uid, HDLSA_RtmTokenBuilder::RoleRtmUser, $privilegeExpiredTs);
         }
 
         $results['rtc_token_generated'] = !empty($results['rtcToken']);
         $results['rtm_token_generated'] = !empty($results['rtmToken']);
         $results['has_certificate'] = !empty($appCertificate);
+        $results['rtm_uid'] = $rtm_uid;
 
         wp_send_json_success($results);
     }
@@ -157,11 +167,30 @@ class HDLSA_Ajax
         check_ajax_referer('hdlsa_ajax_nonce', 'nonce');
 
         $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
-        $user = isset($_POST['user']) ? sanitize_text_field(wp_unslash($_POST['user'])) : 'Guest';
         $msg = isset($_POST['msg']) ? sanitize_textarea_field(wp_unslash($_POST['msg'])) : '';
+        $msg = function_exists('mb_substr') ? mb_substr($msg, 0, 500) : substr($msg, 0, 500);
 
-        if (!$post_id || !$user || !$msg) {
+        $stream = $this->stream_post($post_id);
+        if (!$stream || '' === trim($msg)) {
             wp_send_json_error('Invalid data');
+        }
+        if ($this->rate_limited('chat', 20)) {
+            wp_send_json_error('Too many messages');
+        }
+
+        // The display name is decided here, never taken from the request, so nobody can post
+        // as the host or as another shopper.
+        if ($this->is_broadcaster($stream)) {
+            $user = (string) get_post_meta($stream->ID, '_hdlsa_host_name', true);
+            if ('' === $user) {
+                $user = get_the_author_meta('display_name', $stream->post_author);
+            }
+        } elseif (is_user_logged_in()) {
+            $user = wp_get_current_user()->display_name;
+        } else {
+            $posted = isset($_POST['user']) ? sanitize_text_field(wp_unslash($_POST['user'])) : '';
+            $digits = substr(preg_replace('/[^0-9]/', '', $posted), 0, 4);
+            $user = 'Guest ' . ('' !== $digits ? $digits : (string) wp_rand(1000, 9999));
         }
 
         // Server-side bad words filter
@@ -200,7 +229,7 @@ class HDLSA_Ajax
         check_ajax_referer('hdlsa_ajax_nonce', 'nonce');
 
         $post_id = isset($_GET['post_id']) ? intval($_GET['post_id']) : 0;
-        if (!$post_id) {
+        if (!$this->stream_post($post_id)) {
             wp_send_json_error('Missing Post ID');
         }
 
@@ -250,8 +279,14 @@ class HDLSA_Ajax
         $uid = isset($_POST['uid']) ? sanitize_text_field(wp_unslash($_POST['uid'])) : '';
         $count = isset($_POST['count']) ? intval($_POST['count']) : 0;
 
-        if (!$post_id || !$type) {
+        $uid = substr(preg_replace('/[^A-Za-z0-9_]/', '', $uid), 0, 32);
+
+        $stream = $this->stream_post($post_id);
+        if (!$stream || !in_array($type, array('join', 'leave', 'count'), true)) {
             wp_send_json_error('Invalid data');
+        }
+        if ($this->rate_limited('viewer', 30)) {
+            wp_send_json_error('Too many requests');
         }
 
         if ($type === 'join' && $uid) {
@@ -259,7 +294,7 @@ class HDLSA_Ajax
             $total_viewers = get_post_meta($post_id, '_hdlsa_total_viewers', true);
             if (!is_array($total_viewers))
                 $total_viewers = array();
-            if (!in_array($uid, $total_viewers)) {
+            if (!in_array($uid, $total_viewers, true) && count($total_viewers) < 5000) {
                 $total_viewers[] = $uid;
                 update_post_meta($post_id, '_hdlsa_total_viewers', $total_viewers);
             }
@@ -269,6 +304,9 @@ class HDLSA_Ajax
             if (!is_array($sessions))
                 $sessions = array();
             $sessions[] = array('uid' => $uid, 'join' => time(), 'leave' => 0);
+            if (count($sessions) > 5000) {
+                $sessions = array_slice($sessions, -5000);
+            }
             update_post_meta($post_id, '_hdlsa_viewer_sessions', $sessions);
 
         } elseif ($type === 'leave' && $uid) {
@@ -283,7 +321,7 @@ class HDLSA_Ajax
                 }
                 update_post_meta($post_id, '_hdlsa_viewer_sessions', $sessions);
             }
-        } elseif ($type === 'count') {
+        } elseif ($type === 'count' && $count > 0 && $count <= 100000 && $this->is_broadcaster($stream)) {
             $peak = (int) get_post_meta($post_id, '_hdlsa_peak_viewers', true);
             if ($count > $peak) {
                 update_post_meta($post_id, '_hdlsa_peak_viewers', $count);
@@ -291,6 +329,36 @@ class HDLSA_Ajax
         }
 
         wp_send_json_success();
+    }
+
+    /**
+     * The published live-stream post a request is about, or null. Every public endpoint here
+     * only ever reads or writes data on a real, published hdlsa_livestream post.
+     */
+    private function stream_post($post_id)
+    {
+        $post = $post_id ? get_post($post_id) : null;
+        if (!$post || 'hdlsa_livestream' !== $post->post_type || 'publish' !== $post->post_status) {
+            return null;
+        }
+        return $post;
+    }
+
+    /** The broadcaster: a logged-in user who is the stream post's author. */
+    private function is_broadcaster($post)
+    {
+        $user_id = get_current_user_id();
+        return $user_id > 0 && (int) $post->post_author === $user_id;
+    }
+
+    /** Per-IP throttle for the public write endpoints. */
+    private function rate_limited($bucket, $max_per_minute)
+    {
+        $ip   = class_exists('\\WC_Geolocation') ? \WC_Geolocation::get_ip_address() : (isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '');
+        $key  = 'hdlsa_rl_' . md5($bucket . '|' . $ip . '|' . gmdate('YmdHi'));
+        $hits = (int) get_transient($key) + 1;
+        set_transient($key, $hits, 2 * MINUTE_IN_SECONDS);
+        return $hits > $max_per_minute;
     }
 
     private function get_clean_add_to_cart_url($product)

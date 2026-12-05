@@ -4,7 +4,7 @@ Donate link: https://paypal.me/htrxuan/20
 Tags: live shopping, agora, livestream, commerce, woocommerce
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -94,8 +94,19 @@ Duration, unique viewers, and peak concurrent viewers are recorded automatically
 
 == Changelog ==
 
+= 1.0.5 =
+* Security: chat messages are now always shown as plain text, so a viewer can no longer inject HTML or scripts into the chat.
+* Security: viewer tokens are now audience-only and tied to the stream page; only the stream's author receives a broadcaster token.
+* Security: chat history and viewer statistics are only stored on published live-stream pages, guest display names are set by the site, and the public endpoints are rate limited.
+* Security: only the host can feature a product in the viewer overlay.
+
 = 1.0.4 =
 * Confirmed compatibility with WordPress 7.1.
 
 = 1.0.3 =
 * Confirmed compatibility with WordPress 7.0.
+
+== Upgrade Notice ==
+
+= 1.0.5 =
+Security release: fixes chat and stream-token handling. Update recommended.

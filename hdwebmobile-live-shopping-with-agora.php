@@ -3,7 +3,7 @@
  * Plugin Name: HDWebmobile Live Shopping with Agora
  * Plugin URI: https://hdwebmobile.com/plugins/hdwebmobile-live-shopping-with-agora/
  * Description: Enable Live Shopping functionality with Agora.io and WooCommerce.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: htrxuan - Han Tran
  * Author URI: https://hdwebmobile.com/
  * License: GPLv2 or later
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define Constants
-define('HDLSA_VERSION', '1.0.4');
+define('HDLSA_VERSION', '1.0.5');
 define('HDLSA_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('HDLSA_PLUGIN_URL', plugin_dir_url(__FILE__));
 
