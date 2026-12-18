@@ -248,14 +248,14 @@ class HDLSA_Ajax
         $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
 
         // Security: Only the post author (broadcaster) should be able to trigger stream events
-        $post = get_post($post_id);
-        if (!$post || $post->post_author != get_current_user_id()) {
+        $post = $this->stream_post($post_id);
+        if (!$post || !$this->is_broadcaster($post)) {
             wp_send_json_error('Permission denied');
         }
 
-        $type = isset($_POST['type']) ? sanitize_text_field(wp_unslash($_POST['type'])) : ''; // start, end
+        $type = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : ''; // start, end
 
-        if (!$post_id || !$type) {
+        if (!in_array($type, array('start', 'end'), true)) {
             wp_send_json_error('Invalid data');
         }
 

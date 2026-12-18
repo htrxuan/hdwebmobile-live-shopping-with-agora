@@ -4,7 +4,7 @@ Donate link: https://paypal.me/htrxuan/20
 Tags: live shopping, agora, livestream, live video, live selling
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -108,6 +108,10 @@ Duration, unique viewers, and peak concurrent viewers are recorded automatically
 
 == Changelog ==
 
+= 1.0.7 =
+* Security: chat and analytics CSV exports now neutralise values that start with =, +, - or @, so a chat message or stream title cannot run as a spreadsheet formula.
+* Security: stream start/end events are only accepted from the author of a published live-stream post.
+
 = 1.0.6 =
 * Declares compatibility with WooCommerce High-Performance Order Storage and the Cart and Checkout blocks.
 * The settings page now lists other plugins by the same author.
@@ -125,6 +129,9 @@ Duration, unique viewers, and peak concurrent viewers are recorded automatically
 * Confirmed compatibility with WordPress 7.0.
 
 == Upgrade Notice ==
+
+= 1.0.7 =
+Security hardening for CSV exports and stream events. Recommended for all users.
 
 = 1.0.6 =
 Compatibility release: declares HPOS and Cart/Checkout block support.

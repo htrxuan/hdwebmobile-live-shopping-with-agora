@@ -423,8 +423,8 @@ class HDLSA_Admin
 
 			foreach ($history as $msg) {
 				$output .= '"' . str_replace('"', '""', gmdate('Y-m-d H:i:s', $msg['time'])) . '",';
-				$output .= '"' . str_replace('"', '""', $msg['user']) . '",';
-				$output .= '"' . str_replace('"', '""', $msg['msg']) . '"' . "\n";
+				$output .= self::csv_cell(isset($msg['user']) ? $msg['user'] : '') . ',';
+				$output .= self::csv_cell(isset($msg['msg']) ? $msg['msg'] : '') . "\n";
 			}
 
 			echo $output; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -463,7 +463,7 @@ class HDLSA_Admin
 				$duration_formatted = ($duration_val > 0) ? gmdate("H:i:s", $duration_val) : '00:00:00';
 
 				$output .= '"' . $s->ID . '",';
-				$output .= '"' . str_replace('"', '""', $s->post_title) . '",';
+				$output .= self::csv_cell($s->post_title) . ',';
 				$output .= '"' . get_the_date('Y-m-d', $s) . '",';
 				$output .= '"' . $duration_formatted . '",';
 				$output .= '"' . (is_array($viewers) ? count($viewers) : 0) . '",';
@@ -473,6 +473,19 @@ class HDLSA_Admin
 			echo $output; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			exit;
 		}
+	}
+
+	/**
+	 * Quote one CSV value and neutralise spreadsheet formulas: a value that starts with
+	 * = + - @ (or a tab/CR) gets a leading single quote so Excel/Sheets shows it as text.
+	 */
+	private static function csv_cell($value)
+	{
+		$value = (string) $value;
+		if ($value !== '' && in_array($value[0], array('=', '+', '-', '@', "\t", "\r"), true)) {
+			$value = "'" . $value;
+		}
+		return '"' . str_replace('"', '""', $value) . '"';
 	}
 
 	public function sanitize($input)
